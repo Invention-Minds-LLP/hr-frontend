@@ -1,0 +1,157 @@
+<p-toast></p-toast>
+
+<p-card class="report-card">
+  <div class="report-header">
+    <div class="rh-left">
+      <h3>Shift Timing Deviation</h3>
+      <p class="sub">Employees who repeatedly come late or leave early against their shift timing. Set the condition, then Apply.</p>
+    </div>
+    <div class="rh-right">
+      <div class="search">
+        <i class="pi pi-search"></i>
+        <input type="text" placeholder="Search employee" (input)="onSearch($event)" />
+      </div>
+      <button class="btn btn-2" [disabled]="exporting || loading || !data?.rows?.length" (click)="export()">
+        <span *ngIf="!exporting">Export Excel</span>
+        <span *ngIf="exporting" class="btn-spinner"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Condition builder -->
+  <div class="filters">
+    <div class="f">
+      <span>Month</span>
+      <p-datepicker [(ngModel)]="selectedMonth" view="month" dateFormat="MM yy"
+                    [readonlyInput]="true" [showIcon]="true" appendTo="body"></p-datepicker>
+    </div>
+    <div class="f">
+      <span>Check for</span>
+      <select [(ngModel)]="check">
+        <option value="BOTH">Late arrival or early leaving</option>
+        <option value="LATE">Late arrival only</option>
+        <option value="EARLY">Early leaving only</option>
+      </select>
+    </div>
+    <div class="f">
+      <span>Count by</span>
+      <select [(ngModel)]="mode">
+        <option value="TOTAL">Total days in month</option>
+        <option value="CONSECUTIVE">Consecutive days</option>
+      </select>
+    </div>
+    <div class="f f-num">
+      <span>Minimum days</span>
+      <input type="number" min="1" max="31" [(ngModel)]="minDays" />
+    </div>
+    <div class="f f-num" *ngIf="check !== 'EARLY'">
+      <span>Late grace (min)</span>
+      <input type="number" min="0" max="240" [(ngModel)]="lateGrace"
+             pTooltip="Minutes after shift start before it counts as late" tooltipPosition="top" />
+    </div>
+    <div class="f f-num" *ngIf="check !== 'LATE'">
+      <span>Early grace (min)</span>
+      <input type="number" min="0" max="240" [(ngModel)]="earlyGrace"
+             pTooltip="Minutes before shift end before it counts as early leaving" tooltipPosition="top" />
+    </div>
+    <div class="f">
+      <span>Department</span>
+      <select [(ngModel)]="departmentId">
+        <option [ngValue]="null">All departments</option>
+        <option *ngFor="let d of departments" [ngValue]="d.id">{{ d.name }}</option>
+      </select>
+    </div>
+    <button class="btn btn-1 apply" [disabled]="loading" (click)="load()">
+      <span *ngIf="!loading">Apply</span>
+      <span *ngIf="loading" class="btn-spinner"></span>
+    </button>
+  </div>
+
+  <div class="condition" *ngIf="data">
+    <i class="pi pi-info-circle"></i>
+    <span><b>Showing:</b> {{ data.conditionText }}. Week-offs, holidays, approved leave and permission days are not counted.</span>
+  </div>
+
+  <div *ngIf="loading" class="state">Loading report…</div>
+
+  <ng-container *ngIf="!loading && data">
+    <div class="count">{{ filteredRows.length }} employee(s) match</div>
+
+    <div class="grid-wrap">
+      <table class="dev-table">
+        <thead>
+          <tr>
+            <th class="col-exp"></th>
+            <th class="left">Employee</th>
+            <th class="left">Department</th>
+            <th>Worked days</th>
+            <th>Deviation days</th>
+            <th *ngIf="check !== 'EARLY'">Late days</th>
+            <th *ngIf="check !== 'EARLY'">Avg late</th>
+            <th *ngIf="check !== 'EARLY'">Max late</th>
+            <th *ngIf="check !== 'LATE'">Early-out days</th>
+            <th *ngIf="check !== 'LATE'">Avg early</th>
+            <th *ngIf="check !== 'LATE'">Max early</th>
+            <th>Longest run</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let row of filteredRows">
+            <tr class="emp-row" (click)="toggle(row)" [class.open]="expanded.has(row.employeeId)">
+              <td class="col-exp"><i class="pi" [ngClass]="expanded.has(row.employeeId) ? 'pi-chevron-down' : 'pi-chevron-right'"></i></td>
+              <td class="left">
+                <div class="emp-name">{{ row.name }}</div>
+                <div class="emp-code">{{ row.employeeCode }}</div>
+              </td>
+              <td class="left">{{ row.department }}</td>
+              <td>{{ row.workedDays }}</td>
+              <td class="bad">{{ row.deviationDays }}</td>
+              <td *ngIf="check !== 'EARLY'">{{ row.lateDays }}</td>
+              <td *ngIf="check !== 'EARLY'">{{ row.lateDays ? mins(row.avgLateMin) : '—' }}</td>
+              <td *ngIf="check !== 'EARLY'">{{ row.lateDays ? mins(row.maxLateMin) : '—' }}</td>
+              <td *ngIf="check !== 'LATE'">{{ row.earlyDays }}</td>
+              <td *ngIf="check !== 'LATE'">{{ row.earlyDays ? mins(row.avgEarlyMin) : '—' }}</td>
+              <td *ngIf="check !== 'LATE'">{{ row.earlyDays ? mins(row.maxEarlyMin) : '—' }}</td>
+              <td>{{ row.longestStreak }} day(s)</td>
+            </tr>
+
+            <tr class="detail-row" *ngIf="expanded.has(row.employeeId)">
+              <td colspan="12">
+                <table class="day-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Day</th>
+                      <th>Shift</th>
+                      <th>Shift timing</th>
+                      <th>Check-in</th>
+                      <th>Late by</th>
+                      <th>Check-out</th>
+                      <th>Left early by</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let d of row.days">
+                      <td>{{ fmtDate(d.iso) }}</td>
+                      <td>{{ d.dayName }}</td>
+                      <td>{{ d.shiftName }}</td>
+                      <td>{{ d.shiftTiming }}</td>
+                      <td>{{ d.checkIn }}</td>
+                      <td [class.bad]="d.lateMin !== null">{{ mins(d.lateMin) }}</td>
+                      <td>{{ d.checkOut || '—' }}</td>
+                      <td [class.bad]="d.earlyMin !== null">{{ mins(d.earlyMin) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </ng-container>
+
+          <tr *ngIf="filteredRows.length === 0">
+            <td colspan="12" class="state">No employees meet this condition.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</p-card>

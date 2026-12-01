@@ -46,6 +46,10 @@
             <button (click)="show('adherence')" *ngIf="deptId === 1">
                 <li class="sub-item" [ngClass]="{ 'active': active === 'adherence' }">Shift Adherence</li>
             </button>
+            <span class="br" *ngIf="deptId === 1"></span>
+            <button (click)="show('deviation')" *ngIf="deptId === 1">
+                <li class="sub-item" [ngClass]="{ 'active': active === 'deviation' }">Timing Deviation</li>
+            </button>
         </ul>
     </nav>
 
@@ -64,4 +68,5 @@
     <app-employee-shift-list *ngIf="active === 'hr'"></app-employee-shift-list>
     <app-shift-attendance-report *ngIf="active === 'report'"></app-shift-attendance-report>
     <app-shift-adherence-report *ngIf="active === 'adherence'"></app-shift-adherence-report>
+    <app-shift-timing-deviation-report *ngIf="active === 'deviation'"></app-shift-timing-deviation-report>
 </div>

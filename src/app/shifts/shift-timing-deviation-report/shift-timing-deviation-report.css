@@ -1,0 +1,175 @@
+:host {
+  display: block;
+  padding: 16px 60px 60px;
+}
+
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.rh-left h3 { margin: 0; font-size: 18px; color: #ffffff; }
+.rh-left .sub { margin: 4px 0 0; font-size: 12px; color: rgba(255, 255, 255, .7); }
+.rh-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.btn {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 96px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-1 { background: #1f3a5f; color: #fff; }
+.btn-2 { background: #1e8449; color: #fff; }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.btn-spinner {
+  width: 15px; height: 15px;
+  border: 2px solid rgba(255, 255, 255, .4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #c4c4c4;
+  background: rgb(12, 12, 12);
+  color: #9b9b9b;
+}
+.search input {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  width: 180px;
+}
+
+/* condition builder */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 8px;
+}
+.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: rgba(255, 255, 255, .75); }
+.f select,
+.f input {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #c4c4c4;
+  background: #0c0c0c;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+.f-num input { width: 110px; }
+
+/* Month picker: shift-overview.css forces every .p-inputtext to black text
+   (global ::ng-deep, !important), which is invisible on this dark field. */
+:host ::ng-deep .f .p-datepicker .p-inputtext {
+  height: 38px;
+  background: #0c0c0c !important;
+  color: #ffffff !important;
+  border: 1px solid #c4c4c4;
+  font-size: 13px;
+}
+.apply { height: 38px; }
+
+.condition {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: rgba(40, 116, 166, .2);
+  color: #d6eaf8;
+  font-size: 12px;
+}
+
+.count { font-size: 12px; color: rgba(255, 255, 255, .7); margin: 4px 2px 8px; }
+
+.state {
+  padding: 24px;
+  text-align: center;
+  color: rgba(255, 255, 255, .7);
+  font-size: 14px;
+}
+
+.grid-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5e8ec;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.dev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.dev-table > thead th {
+  background: #1f3a5f;
+  color: #fff;
+  padding: 8px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dev-table > tbody > tr > td {
+  border-top: 1px solid #e0e4e8;
+  padding: 7px 10px;
+  text-align: center;
+  color: #212f3d;
+}
+.dev-table .left { text-align: left; }
+.dev-table .state { color: #7b7d7d; }
+.col-exp { width: 28px; color: #7b7d7d; }
+
+.emp-row { cursor: pointer; }
+.emp-row:hover,
+.emp-row.open { background: #f4f8fb; }
+.emp-name { font-weight: 600; }
+.emp-code { font-size: 10px; color: #7b7d7d; }
+.bad { color: #c0392b; font-weight: 700; }
+
+.detail-row > td { background: #f8fafc; padding: 8px 12px 12px 40px !important; }
+.day-table {
+  border-collapse: collapse;
+  font-size: 11px;
+  background: #fff;
+}
+.day-table th {
+  background: #ebf5fb;
+  color: #1f3a5f;
+  padding: 5px 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.day-table td {
+  border-top: 1px solid #e0e4e8;
+  padding: 5px 10px;
+  text-align: center;
+  color: #212f3d;
+  white-space: nowrap;
+}

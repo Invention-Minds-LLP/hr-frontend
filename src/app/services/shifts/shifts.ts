@@ -291,4 +291,27 @@ exportShiftAdherenceReport(month: number, year: number) {
     responseType: 'blob'
   });
 }
+
+/* ── HR shift timing deviation report (repeated late arrival / early leaving) ── */
+getTimingDeviationReport(params: TimingDeviationParams) {
+  return this.http.get<any>(`${this.apiUrl}/timing-deviation-report`, { params: params as any });
+}
+
+exportTimingDeviationReport(params: TimingDeviationParams) {
+  return this.http.get(`${this.apiUrl}/timing-deviation-report/export`, {
+    params: params as any,
+    responseType: 'blob'
+  });
+}
+}
+
+export interface TimingDeviationParams {
+  month: number;
+  year: number;
+  mode: 'TOTAL' | 'CONSECUTIVE';
+  minDays: number;
+  check: 'LATE' | 'EARLY' | 'BOTH';
+  lateGrace: number;
+  earlyGrace: number;
+  departmentId?: number;
 }

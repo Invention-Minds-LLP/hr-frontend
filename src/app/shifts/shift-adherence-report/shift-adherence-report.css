@@ -27,6 +27,14 @@
   flex-wrap: wrap;
 }
 
+/* Month picker: shift-overview.css forces every .p-inputtext to black text
+   (global ::ng-deep, !important), which is invisible on the dark field. */
+:host ::ng-deep .rh-right .p-datepicker .p-inputtext {
+  background: #0c0c0c !important;
+  color: #ffffff !important;
+  border: 1px solid #c4c4c4;
+}
+
 .btn {
   border: none;
   border-radius: 6px;

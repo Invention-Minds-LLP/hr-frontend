@@ -637,6 +637,8 @@ export class LeavePopup {
     // includeWeekOffs). Mandatory national holidays and days already covered
     // by another leave request are never counted, regardless of type.
     const isEL = this.leaveType === 'EL';
+    // Maternity counts every calendar day — week-offs AND holidays (backend leaveDayCountOpts).
+    const isMaternity = this.leaveType === 'Maternity Leave';
 
     let total = 0;
     for (
@@ -651,9 +653,10 @@ export class LeavePopup {
       const isWeekOff    = this.isApprovedWeekOff(current);
 
       // Always exclude mandatory holidays + days already on another leave.
-      if (isHoliday || isPriorLeave) continue;
-      // Week-offs: excluded for normal leave, INCLUDED for EL.
-      if (isWeekOff && !isEL) continue;
+      if (isPriorLeave) continue;
+      if (isHoliday && !isMaternity) continue;
+      // Week-offs: excluded for normal leave, INCLUDED for EL and Maternity.
+      if (isWeekOff && !isEL && !isMaternity) continue;
       total++;
     }
 
@@ -1482,7 +1485,9 @@ export class LeavePopup {
 
     // RH is applied ON a holiday — skip sandwich check
     // SL is unplanned (illness) — employee cannot control dates around holidays
-    if (this.leaveType === 'RH' || this.leaveType === 'SL'|| this.leaveType === 'EL' || this.leaveType === 'LOP') return true;
+    // Maternity/Paternity are long continuous absences — always span week-offs/holidays
+    if (this.leaveType === 'RH' || this.leaveType === 'SL'|| this.leaveType === 'EL' || this.leaveType === 'LOP'
+      || this.leaveType === 'Maternity Leave' || this.leaveType === 'Paternity Leave') return true;
 
     if (this.isSandwichLeave(this.fromDate, this.toDate)) {
       this.messageService.add({

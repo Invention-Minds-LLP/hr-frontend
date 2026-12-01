@@ -147,6 +147,7 @@ const GATED_DOWNLOADS: { pattern: RegExp; label: string }[] = [
   { pattern: /\/recruiting\/offers\/\d+\/pdf$/, label: 'Offer letter PDF' },
   { pattern: /\/shifts\/attendance-report\/export$/, label: 'Shift attendance report' },
   { pattern: /\/shifts\/adherence-report\/export$/, label: 'Shift adherence report' },
+  { pattern: /\/shifts\/timing-deviation-report\/export$/, label: 'Shift timing deviation report' },
 ];
 
 export function gatedDownloadLabel(url: string): string | null {

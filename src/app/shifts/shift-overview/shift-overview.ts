@@ -10,10 +10,11 @@ import { EmployeeDetails } from "../../leaves/employee-details/employee-details"
 import { EmployeeShiftList } from "../employee-shift-list/employee-shift-list";
 import { ShiftAttendanceReport } from "../shift-attendance-report/shift-attendance-report";
 import { ShiftAdherenceReport } from "../shift-adherence-report/shift-adherence-report";
+import { ShiftTimingDeviationReport } from "../shift-timing-deviation-report/shift-timing-deviation-report";
 
 @Component({
   selector: 'app-shift-overview',
-  imports: [IconField, InputTextModule, FormsModule, CommonModule, ShiftRequests, ManagerShift, EmployeeDetails, EmployeeShiftList, ShiftAttendanceReport, ShiftAdherenceReport, ModuleGuide],
+  imports: [IconField, InputTextModule, FormsModule, CommonModule, ShiftRequests, ManagerShift, EmployeeDetails, EmployeeShiftList, ShiftAttendanceReport, ShiftAdherenceReport, ShiftTimingDeviationReport, ModuleGuide],
   templateUrl: './shift-overview.html',
   styleUrl: './shift-overview.css',
 })

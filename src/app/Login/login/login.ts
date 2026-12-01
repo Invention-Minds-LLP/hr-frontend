@@ -14,6 +14,10 @@ import { canAccessManagementDashboard, canAccessManagementDashboardFor } from '.
 import { AuthSession } from '../../services/auth/auth-session';
 import { PermissionService } from '../../services/auth/permission.service';
 
+// Shown on HTTP 429 (per-IP login rate limit). Generic on purpose — it says
+// nothing about whether the employee code / password was right.
+const TOO_MANY_LOGIN_ATTEMPTS = 'Too many login attempts. Please wait 10 minutes and try again.';
+
 @Component({
   selector: 'app-login',
   imports: [FormsModule, InputTextModule, FloatLabel, PasswordModule, ButtonModule, CommonModule, ToastModule],
@@ -189,7 +193,9 @@ export class Login {
           },
           error: (err) => {
             this.isLoading = false;
-            const detail = err?.status === 502
+            const detail = err?.status === 429
+              ? TOO_MANY_LOGIN_ATTEMPTS
+              : err?.status === 502
               ? (err?.error?.error || 'Could not send the verification code. Please try again.')
               : 'Invalid credentials. Please try again.';
             this.messageService.add({ severity: 'error', summary: 'Login Failed', detail });
@@ -209,7 +215,10 @@ export class Login {
           },
           error: (error) => {
             this.isLoading = false;
-            this.messageService.add({ severity: 'error', summary: 'Login Failed', detail: 'Invalid credentials. Please try again.' });
+            // 429 = rate limit (per IP). Every other failure stays the generic
+            // "Invalid credentials" so wrong-password vs unknown-user never differ.
+            const detail = error?.status === 429 ? TOO_MANY_LOGIN_ATTEMPTS : 'Invalid credentials. Please try again.';
+            this.messageService.add({ severity: 'error', summary: 'Login Failed', detail });
             console.error('Error during login:', error);
           }
         });
