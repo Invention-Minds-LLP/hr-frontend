@@ -94,3 +94,106 @@
   background: #fef3c7;
   color: #92400e;
 }
+
+/* ── Employee-raised requests ─────────────────────────────────────────────── */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 9rem;
+}
+
+.field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #9ca3af;
+}
+
+.field input,
+.field textarea {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.78rem;
+  color: #888;
+}
+
+.task {
+  max-width: 22rem;
+  white-space: normal;
+}
+
+.note {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #888;
+  white-space: normal;
+}
+
+.muted {
+  color: #aaa;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-badge.ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-badge.bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.status-badge.wait {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.dialog-context {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.ack-choice {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* Pastel pills like .btn-approve / .btn-reject above, so they read the same on
+   the dark dialog surface the rest of this page sits on. */
+.choice {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #e5e7eb;
+  color: #374151;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.choice.chosen {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #065f46;
+  font-weight: 600;
+}

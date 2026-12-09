@@ -3,19 +3,169 @@
   <div class="guide">
     <app-module-guide
   title="OT Approvals"
-  subtitle="Review and approve overtime requests submitted by your team members."
+  subtitle="Review the overtime your team has asked for and worked."
   [points]="[
-    { label: 'Pending OT Requests', desc: 'View overtime records awaiting your approval — submitted automatically by the biometric system or manually by HR.' },
-    { label: 'Approve / Reject', desc: 'Approve valid overtime or reject with a reason. Approved OT feeds into the payroll calculation.' },
-    { label: 'Duration Check', desc: 'Review exact overtime minutes per employee per date before taking action.' },
-    { label: 'HR Manual Entry', desc: 'If biometric missed an OT session, HR can create it manually via HR Force Entry → OT Manual Entry.' }
+    { label: 'Requests', desc: 'Overtime your reports raised in advance against a stated task. Approving sanctions the hours — it does not yet pay them.' },
+    { label: 'Confirm the Work', desc: 'After an approved day has passed, confirm what actually got done and how long it took. This sets the payable figure.' },
+    { label: 'HR Approval', desc: 'Confirmed overtime goes to HR for a final sign-off. Nothing reaches payroll until HR approves it.' },
+    { label: 'Week-off Flag', desc: 'A request marked On week-off is for a rest day — for a whole day worked, a comp-off is usually the right instrument.' },
+    { label: 'Automatic OT', desc: 'Overtime detected from a late check-out, or keyed in by HR, appears in the lower table for approval.' },
+    { label: 'Raising Your Own', desc: 'To ask for overtime yourself, use My Profile → My Overtime (OT).' }
   ]">
 </app-module-guide>
   </div>
 
+<!-- ── Requests awaiting my approval ──────────────────────────────────────── -->
+@if (awaitingApproval.length) {
+  <p-card class="ot-approvals">
+    <div class="table-header">
+      <h3>Overtime requests awaiting your approval</h3>
+    </div>
+
+    <p-table [value]="awaitingApproval" [loading]="loading" [paginator]="true" [rows]="10">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Employee</th>
+          <th>Date</th>
+          <th>Task</th>
+          <th>Requested</th>
+          <th>Action</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>
+            <div class="name">{{ employeeName(row) }}</div>
+            <div class="emp-code">{{ employeeCode(row) }}</div>
+          </td>
+          <td>
+            {{ formatDate(row.date) }}
+            @if (row.onWeekOff) {
+              <div class="status-badge wait" pTooltip="This is a rest day for them. For a whole day worked, a comp-off claim is usually the right instrument."
+                   tooltipPosition="top">On week-off</div>
+            }
+          </td>
+          <td class="task">{{ row.taskDescription || '—' }}</td>
+          <td>{{ formatDuration(row.expectedMinutes) }}</td>
+          <td>
+            <div class="action-btns">
+              <button class="btn-approve" (click)="approveRequest(row)" [disabled]="actionLoading[row.id]">Approve</button>
+              <button class="btn-reject" (click)="openReject(row)" [disabled]="actionLoading[row.id]">Reject</button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+}
+
+<!-- ── Approved, awaiting confirmation ────────────────────────────────────── -->
+@if (awaitingAck.length) {
+  <p-card class="ot-approvals">
+    <div class="table-header">
+      <h3>Approved overtime awaiting your confirmation</h3>
+    </div>
+
+    <p-table [value]="awaitingAck" [loading]="loading" [paginator]="true" [rows]="10">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Employee</th>
+          <th>Date</th>
+          <th>Task</th>
+          <th>Sanctioned</th>
+          <th>Clock says</th>
+          <th>Action</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>
+            <div class="name">{{ employeeName(row) }}</div>
+            <div class="emp-code">{{ employeeCode(row) }}</div>
+          </td>
+          <td>
+            {{ formatDate(row.date) }}
+            @if (row.onWeekOff) {
+              <div class="status-badge wait">On week-off</div>
+            }
+          </td>
+          <td class="task">{{ row.taskDescription || '—' }}</td>
+          <td>{{ formatDuration(row.expectedMinutes) }}</td>
+          <td>
+            @if (punchMinutes(row) !== null) {
+              {{ formatDuration(punchMinutes(row)) }}
+              <div class="note">out {{ formatTime(row.checkOut) }}</div>
+            } @else {
+              <span class="muted">no check-out</span>
+            }
+          </td>
+          <td>
+            <button class="btn-approve" (click)="openAck(row)" [disabled]="actionLoading[row.id]">Confirm outcome</button>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+}
+
+<!-- ── HR sign-off (stage two) ───────────────────────────────────────────── -->
+@if (awaitingHr.length) {
+  <p-card class="ot-approvals">
+    <div class="table-header">
+      <h3>Overtime awaiting HR approval</h3>
+    </div>
+
+    <p-table [value]="awaitingHr" [loading]="loading" [paginator]="true" [rows]="10">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Employee</th>
+          <th>Department</th>
+          <th>Date</th>
+          <th>Task</th>
+          <th>Confirmed</th>
+          <th>Action</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>
+            <div class="name">{{ employeeName(row) }}</div>
+            <div class="emp-code">{{ employeeCode(row) }}</div>
+          </td>
+          <td>{{ row.employee?.Department?.name || '—' }}</td>
+          <td>
+            {{ formatDate(row.date) }}
+            @if (row.onWeekOff) {
+              <div class="status-badge wait">On week-off</div>
+            }
+          </td>
+          <td class="task">{{ row.taskDescription || '—' }}</td>
+          <td>
+            {{ formatDuration(row.minutes) }}
+            @if (row.expectedMinutes && row.minutes !== row.expectedMinutes) {
+              <div class="note">asked {{ formatDuration(row.expectedMinutes) }}</div>
+            }
+          </td>
+          <td>
+            <div class="action-btns">
+              <button class="btn-approve" (click)="hrApprove(row)" [disabled]="actionLoading[row.id]">Approve</button>
+              <button class="btn-reject" (click)="openReject(row, 'HR')" [disabled]="actionLoading[row.id]">Reject</button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+    <p class="hint">Approving here is the last step — it is what makes the overtime payable.</p>
+  </p-card>
+}
+
+<!-- ── Automatic / HR-entered OT (legacy manager → HR queue) ──────────────── -->
 <p-card class="ot-approvals">
   <div class="table-header">
-    <h3>OT Approvals</h3>
+    <h3>Automatic &amp; HR-entered OT</h3>
   </div>
 
   <p-table [value]="records" [loading]="loading" [paginator]="true" [rows]="10">
@@ -78,3 +228,61 @@
 
   </p-table>
 </p-card>
+
+<!-- ── Reject dialog ─────────────────────────────────────────────────────── -->
+<p-dialog header="Reject overtime request" [(visible)]="rejectDialogVisible" [modal]="true" [style]="{ width: '30rem' }">
+  <p class="dialog-context">
+    {{ employeeName(rejectTarget || {}) }} — {{ formatDate(rejectTarget?.date) }}
+  </p>
+  <label for="rejectReason">Reason</label>
+  <textarea id="rejectReason" pTextarea rows="3" [(ngModel)]="rejectReason" name="rejectReason"
+            placeholder="Why is this overtime not sanctioned?"></textarea>
+  <ng-template pTemplate="footer">
+    <button class="btn-reject" (click)="rejectDialogVisible = false">Cancel</button>
+    <button class="btn-approve" (click)="confirmReject()">Reject request</button>
+  </ng-template>
+</p-dialog>
+
+<!-- ── Acknowledge dialog ────────────────────────────────────────────────── -->
+<p-dialog header="Confirm the overtime outcome" [(visible)]="ackDialogVisible" [modal]="true" [style]="{ width: '32rem' }">
+  <p class="dialog-context">
+    {{ employeeName(ackTarget || {}) }} — {{ formatDate(ackTarget?.date) }}<br />
+    <span class="task">{{ ackTarget?.taskDescription }}</span>
+  </p>
+
+  <div class="ack-choice">
+    <button type="button" class="choice" [class.chosen]="ackCompleted" (click)="ackCompleted = true">
+      The work was completed
+    </button>
+    <button type="button" class="choice" [class.chosen]="!ackCompleted" (click)="ackCompleted = false">
+      It was not completed
+    </button>
+  </div>
+
+  @if (ackCompleted) {
+    <div class="field">
+      <label for="ackHours">Actual hours worked</label>
+      <input id="ackHours" type="number" min="0" max="8" step="0.25"
+             [(ngModel)]="ackHours" name="ackHours" />
+      <p class="hint">
+        @if (punchMinutes(ackTarget) !== null) {
+          Pre-filled from the clock: shift end {{ formatTime(ackTarget?.scheduledEnd) }}, checked out {{ formatTime(ackTarget?.checkOut) }}.
+        } @else {
+          No check-out recorded, so this is pre-filled from what was requested.
+        }
+        This is the figure that goes to payroll.
+      </p>
+    </div>
+  } @else {
+    <div class="field">
+      <label for="ackNote">Why was it not completed?</label>
+      <textarea id="ackNote" pTextarea rows="3" [(ngModel)]="ackNote" name="ackNote"
+                placeholder="Required — this removes the overtime from payroll."></textarea>
+    </div>
+  }
+
+  <ng-template pTemplate="footer">
+    <button class="btn-reject" (click)="ackDialogVisible = false">Cancel</button>
+    <button class="btn-approve" (click)="confirmAck()">Save</button>
+  </ng-template>
+</p-dialog>
