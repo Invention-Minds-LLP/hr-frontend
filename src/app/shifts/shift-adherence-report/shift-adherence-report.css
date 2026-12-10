@@ -152,6 +152,8 @@ thead .emp-col { background: #1f3a5f; color: #fff; z-index: 3; }
 .cs-allot { color: #212f3d; font-size: 10px; }
 .cs-came { color: #c0392b; font-weight: 700; font-size: 10px; }
 .cs-noshift { color: #7b7d7d; font-size: 10px; }
+/* Approved permission (from–to) — extra line under the day's content. */
+.cs-perm { color: #6c3483; font-weight: 700; font-size: 9px; white-space: nowrap; margin-top: 2px; }
 
 .c-match { background: #d5f5e3; }
 .c-mismatch { background: #fdebd0; }

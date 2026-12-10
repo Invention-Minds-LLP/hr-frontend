@@ -11,7 +11,7 @@ import { Announcement, Announcements } from './services/announcement/announcemen
 import { InactivityService } from './services/inactivity.service';
 import { AcknowledgePopup } from './grievance/acknowledge-popup/acknowledge-popup';
 import { Grievance } from './services/grievance/grievance';
-import * as XLSX from 'xlsx';
+import { readXlsxRows } from './shared/excel';
 import { Chart } from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
 import { Notifications } from './services/notifications/notifications';
@@ -19,6 +19,7 @@ import { NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { DownloadOtpDialog } from './shared/download-otp/download-otp-dialog';
 import { ScreenProtectionService } from './shared/screen-protection/screen-protection.service';
+import { PayrollAuditService } from './services/payroll-audit/payroll-audit.service';
 
 @Component({
   selector: 'app-root',
@@ -29,7 +30,10 @@ import { ScreenProtectionService } from './shared/screen-protection/screen-prote
 export class App {
 
   constructor(private router: Router, private svc: Announcements, private inactivityService: InactivityService,
-    private ackService: Grievance, private notificationService: Notifications, private screenProtection: ScreenProtectionService) {
+    private ackService: Grievance, private notificationService: Notifications, private screenProtection: ScreenProtectionService,
+    private payrollAudit: PayrollAuditService) {
+    // Payroll access log: every payroll screen opened is recorded server-side.
+    this.payrollAudit.startVisitTracking();
     // DPDP: no copy / screenshots app-wide; the watermark follows the login state.
     this.screenProtection.start();
     this.screenProtection.refreshWatermark();
@@ -173,17 +177,9 @@ announcementPopup!: AnnouncementPopup;
 
   // Excel Reader
   readExcel(file: File, callback: (data: any[]) => void) {
-    let fileReader = new FileReader();
-    fileReader.readAsBinaryString(file);
-
-    fileReader.onload = () => {
-      const workbook = XLSX.read(fileReader.result, { type: 'binary' });
-      const sheetName = workbook.SheetNames[0];
-      const sheet = workbook.Sheets[sheetName];
-
-      const json = XLSX.utils.sheet_to_json(sheet);
-      callback(json);
-    };
+    readXlsxRows(file)
+      .then((rows) => callback(rows))
+      .catch((e) => console.error('Could not read the Excel file:', e));
   }
   tryPlot() {
     console.log("PAST DATA ROW 1:", this.pastData[0]);

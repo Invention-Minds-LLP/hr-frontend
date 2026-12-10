@@ -20,8 +20,7 @@ import { RequisitionList } from "../requisition-list/requisition-list";
 import { Tooltip, TooltipModule } from "primeng/tooltip";
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import { exportRowsToXlsx } from '../../shared/excel';
 import { DialogModule } from 'primeng/dialog';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { resolveFileUrl } from '../../pipes/file-url.pipe';
@@ -626,21 +625,8 @@ export class RecruitmentDashboard implements OnInit {
       'Status': r.status
     }));
 
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    XLSX.utils.sheet_add_aoa(worksheet, [[], [stamp]], { origin: -1 }); // Download ID footer
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Applications');
-
-    const excelBuffer = XLSX.write(workbook, {
-      bookType: 'xlsx',
-      type: 'array'
-    });
-
-    const blob = new Blob([excelBuffer], {
-      type: 'application/octet-stream'
-    });
-
-    saveAs(blob, 'Applications.xlsx');
+    // Download ID stamp goes in the footer.
+    await exportRowsToXlsx(exportData, 'Applications', 'Applications.xlsx', [stamp]);
   }
   candidateResumeRawUrl: string = '';
   candidateResumeUrl: SafeResourceUrl | null = null;

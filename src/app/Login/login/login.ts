@@ -52,7 +52,15 @@ export class Login {
   mfaKey = '';
   mfaCode = '';
 
-
+  // ---- First login (default password = employee code) ----
+  // The server never opens a session on the default password: it emails a
+  // code, and the code + a new password continue the login.
+  firstStage = false;
+  firstToken = '';
+  firstEmail = '';
+  firstOtp = '';
+  firstNewPassword = '';
+  firstConfirmPassword = '';
 
   constructor(private router: Router, private userService: User, private messageService: MessageService, private auth: AuthSession, private perms: PermissionService) { }
 
@@ -207,6 +215,10 @@ export class Login {
         this.userService.loginUser(idOrEmail, password).subscribe({
           next: (response) => {
             this.isLoading = false;
+            if (response?.firstLogin) {
+              this.startFirstLogin(response.firstLogin);
+              return;
+            }
             if (response?.challenge) {
               this.startMfa(response.challenge);
               return;
@@ -215,9 +227,14 @@ export class Login {
           },
           error: (error) => {
             this.isLoading = false;
-            // 429 = rate limit (per IP). Every other failure stays the generic
-            // "Invalid credentials" so wrong-password vs unknown-user never differ.
-            const detail = error?.status === 429 ? TOO_MANY_LOGIN_ATTEMPTS : 'Invalid credentials. Please try again.';
+            // 429 = rate limit / account lockout; 403 = correct password but
+            // the account can't sign in (inactive, no email for activation).
+            // 401 stays generic so wrong-password vs unknown-user never differ.
+            const detail = error?.status === 429
+              ? (error?.error?.error || TOO_MANY_LOGIN_ATTEMPTS)
+              : error?.status === 403
+              ? (error?.error?.error || 'Your account cannot sign in. Please contact HR.')
+              : 'Invalid credentials. Please try again.';
             this.messageService.add({ severity: 'error', summary: 'Login Failed', detail });
             console.error('Error during login:', error);
           }
@@ -241,6 +258,80 @@ export class Login {
     // Permissions must be in hand before we navigate — the navbar and
     // permissionGuard both read them synchronously on the next page.
     this.perms.load().subscribe(() => this.router.navigate([landing]));
+  }
+
+  // ---- First login: emailed code + new password ------------------------
+
+  private startFirstLogin(first: { token: string; email: string }) {
+    this.firstStage = true;
+    this.firstToken = first.token;
+    this.firstEmail = first.email;
+    this.firstOtp = '';
+    this.firstNewPassword = '';
+    this.firstConfirmPassword = '';
+    this.loginData.password = '';
+    this.messageService.add({
+      severity: 'info',
+      summary: 'Activate your account',
+      detail: `We emailed a 6-digit code to ${first.email}.`,
+      life: 6000,
+    });
+  }
+
+  submitFirstLogin() {
+    const otp = (this.firstOtp || '').trim();
+    const pw = this.firstNewPassword || '';
+    const warn = (detail: string) => this.messageService.add({ severity: 'warn', summary: 'Check the form', detail });
+    if (!/^\d{6}$/.test(otp)) return warn('Enter the 6-digit code from your email.');
+    if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return warn('Use at least 8 characters, with letters and numbers.');
+    if (pw !== this.firstConfirmPassword) return warn('The two passwords do not match.');
+
+    this.isLoading = true;
+    this.userService.firstLoginSetPassword(this.firstToken, otp, pw).subscribe({
+      next: (response) => {
+        this.isLoading = false;
+        this.backFromFirstLogin();
+        this.messageService.add({ severity: 'success', summary: 'Password set', detail: 'Your account is active.' });
+        if (response?.challenge) {
+          this.startMfa(response.challenge);
+          return;
+        }
+        this.finishEmployeeLogin(response);
+      },
+      error: (err) => {
+        this.isLoading = false;
+        const detail = err?.error?.error || 'Could not set your password. Please try again.';
+        this.messageService.add({ severity: 'error', summary: 'Activation failed', detail });
+        // Token expired (10 min) — start again from the login form.
+        if (err?.status === 401 && /expired|session/i.test(detail)) this.backFromFirstLogin();
+      },
+    });
+  }
+
+  resendFirstLogin() {
+    this.isLoading = true;
+    this.userService.firstLoginResend(this.firstToken).subscribe({
+      next: (res) => {
+        this.isLoading = false;
+        this.firstOtp = '';
+        this.messageService.add({ severity: 'info', summary: 'Code resent', detail: `A new code is on its way to ${res?.email || this.firstEmail}.` });
+      },
+      error: (err) => {
+        this.isLoading = false;
+        const detail = err?.error?.error || 'Please try again.';
+        this.messageService.add({ severity: 'error', summary: 'Could not resend', detail });
+        if (err?.status === 401) this.backFromFirstLogin();
+      },
+    });
+  }
+
+  backFromFirstLogin() {
+    this.firstStage = false;
+    this.firstToken = '';
+    this.firstEmail = '';
+    this.firstOtp = '';
+    this.firstNewPassword = '';
+    this.firstConfirmPassword = '';
   }
 
   // ---- Google Authenticator step ---------------------------------------

@@ -16,7 +16,7 @@ import { value } from '@primeuix/themes/aura/knob';
 import { RouterLink, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
-import * as XLSX from 'xlsx';
+import { exportRowsToXlsx } from '../../shared/excel';
 import { AttendanceCalendars } from '../../attendance/attendance-calendars/attendance-calendars';
 import { debounceTime, Subject } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
@@ -531,11 +531,8 @@ export class EmployeeList {
       return flat;
     });
 
-    const worksheet = XLSX.utils.json_to_sheet(finalRows);
-    XLSX.utils.sheet_add_aoa(worksheet, [[], [stamp]], { origin: -1 }); // Download ID footer
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Employees');
-    XLSX.writeFile(workbook, 'Employee_Full_Data.xlsx');
+    // Download ID stamp goes in the footer.
+    await exportRowsToXlsx(finalRows, 'Employees', 'Employee_Full_Data.xlsx', [stamp]);
   }
   openAttendanceCalendar(emp: any) {
     this.selectedEmployee = emp;

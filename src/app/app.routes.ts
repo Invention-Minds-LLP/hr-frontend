@@ -92,6 +92,7 @@ import { WeeklyRatingOverview } from './weekly-rating/weekly-rating-overview';
 import { PipOverview } from './pip/pip-overview/pip-overview';
 import { ProbationOverview } from './probation/probation-overview/probation-overview';
 import { ModuleUtilization } from './module-utilization/module-utilization';
+import { PayrollAudit } from './payroll-audit/payroll-audit';
 import { PipResponseForm } from './pip/pip-response-form/pip-response-form';
 
 export const routes: Routes = [
@@ -158,6 +159,7 @@ export const routes: Routes = [
         { path: 'incentives', component: IncentivesOverview, canActivate: [authGuard, permissionGuard], data: { perm: 'admin.incentives.view' } },
         { path: 'loans', component: LoansOverview, canActivate: [authGuard, permissionGuard], data: { perm: 'admin.loans.view' } },
         { path: 'module-utilization', component: ModuleUtilization, canActivate: [authGuard, permissionGuard], data: { perm: 'admin.moduleUtilization.view' } },
+        { path: 'payroll-audit', component: PayrollAudit, canActivate: [authGuard, permissionGuard], data: { perm: 'admin.payrollAudit.view' } },
           { path: 'comp-off-approvals', component: CompOffApprovals, canActivate: [authGuard]},
 
     ],

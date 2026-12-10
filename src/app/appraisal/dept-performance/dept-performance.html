@@ -221,9 +221,12 @@
           <!-- Server-labelled: a recurring review stores YEAR_1 whatever year it
                covers, so the raw period would read "1 Year" on a 3rd-year row. -->
           <td>{{ s.periodLabel || periodLabels[s.period] || s.period }}</td>
-          <td>{{ s.marksScored || '-' }}</td>
+          <!-- The HOD's total. Blanked by the server for anyone who may not see
+               it yet (officialHidden) — that row is not a draft, so say so. -->
+          <td>{{ s.officialHidden ? '—' : (s.marksScored ?? '-') }}</td>
           <td>
-            {{ s.overallPerf || 'Draft' }}
+            <span *ngIf="s.officialHidden; else perfShown" title="Visible to the HOD and HR; to the employee once HR has reviewed it">Hidden</span>
+            <ng-template #perfShown>{{ s.overallPerf || 'Draft' }}</ng-template>
             <span class="inactive-pill" *ngIf="s.archivedAt"
               [title]="'Made inactive ' + (s.archivedAt | date:'dd MMM yyyy')">Inactive</span>
           </td>

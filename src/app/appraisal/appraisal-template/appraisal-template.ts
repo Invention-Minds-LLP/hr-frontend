@@ -56,14 +56,6 @@ export class AppraisalTemplate {
     { label: '5 - Excellent', value: 5 }
   ];
 
-  /** Bands are a percentage of the template's own maximum — see updateMarksScored(). */
-  performanceOptions = [
-    { label: 'Outstanding (95%+)', value: 'Outstanding' },
-    { label: 'Commendable (80–94%)', value: 'Commendable' },
-    { label: 'Acceptable (60–79%)', value: 'Acceptable' },
-    { label: 'Not Acceptable (below 60%)', value: 'Not Acceptable' }
-  ];
-
   /** Highest value in scoreOptions — one place to change if the scale changes. */
   private readonly MAX_SCORE_PER_QUESTION = 5;
 
@@ -138,10 +130,6 @@ export class AppraisalTemplate {
   othersFor(questionId: number, period: string): Array<{ role: string; score: number }> {
     return this.othersScores[`${questionId}|${period}`] || [];
   }
-
-  /** Periods where the reviewer explicitly picked a band. Auto-calc leaves
-   *  those alone instead of overwriting the choice on the next score change. */
-  private manualPerf: Record<string, boolean> = {};
 
   summaryPeriods = ['MONTH_1', 'MONTH_3', 'MONTH_6', 'YEAR_1'];
 
@@ -471,8 +459,11 @@ export class AppraisalTemplate {
     const obj: any = { MONTH_1: {}, MONTH_3: {}, MONTH_6: {}, YEAR_1: {} };
     for (let s of summaries) {
       obj[s.period] = {
+        // The official (HOD) total. Null with officialHidden=true when this
+        // viewer may not see it yet — see canSeeOfficialTotal on the server.
         marksScored: s.marksScored,
         overallPerf: s.overallPerf,
+        officialHidden: !!s.officialHidden,
         employeeSig: s.employeeSig,
         supervisorSig: s.supervisorSig,
         hodSig: s.hodSig
@@ -499,15 +490,14 @@ export class AppraisalTemplate {
       });
     });
 
-    // 2) Flatten summaries
+    // 2) Flatten summaries — one per period you scored. Marks and band are not
+    // sent: the server computes the official (HOD) total itself.
     const flattenedSummaries: any[] = [];
     this.summaryPeriods.forEach(period => {
       const s = this.summary[period];
-      if (s && (s.marksScored || s.overallPerf)) {
+      if (s && this.myTotal(period) != null) {
         flattenedSummaries.push({
           period,
-          marksScored: s.marksScored,
-          overallPerf: s.overallPerf,
           // The UI no longer captures signatures, but these are still sent so a
           // row signed before the change keeps its images when scores are
           // edited. They round-trip whatever the server returned.
@@ -544,6 +534,14 @@ export class AppraisalTemplate {
     this.formService.submitFullForm(payload).subscribe({
       next: (res) => {
         this.isLoading = false;
+        // The HOD's own column IS the official total, so their screen can show
+        // what the server just stored without a reload. Nobody else's can.
+        if (this.reviewerRole === 'HOD') {
+          for (const s of flattenedSummaries) {
+            this.summary[s.period].marksScored = this.myTotal(s.period);
+            this.summary[s.period].overallPerf = this.myBand(s.period);
+          }
+        }
         this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Form submitted successfully.' });
         console.log("Form submitted successfully", res);
       },
@@ -575,35 +573,35 @@ export class AppraisalTemplate {
     );
   }
 
-  /** Reviewer picked a band by hand — stop auto-calc from overwriting it. */
-  onOverallPerfPicked() {
-    this.manualPerf[this.currentPeriod] = true;
+  /**
+   * Live total of YOUR column for one period — a preview only, never saved.
+   * The stored total is the HOD's, computed by the server (summary[p].marksScored).
+   * Null until you have scored something in that period.
+   */
+  myTotal(period: string): number | null {
+    if (!this.template?.questions) return null;
+    let total = 0;
+    let any = false;
+    for (const q of this.template.questions) {
+      const score = q.periods?.[period]?.score;
+      if (score == null) continue;
+      any = true;
+      total += score * (q.weight || 1);
+    }
+    return any ? total : null;
   }
 
-  updateMarksScored() {
-    if (!this.template || !this.template.questions) return;
-
-    let total = 0;
-    this.template.questions.forEach((q: any) => {
-      const score = q.periods[this.currentPeriod]?.score;
-      if (score) total += score * (q.weight || 1);
-    });
-
-    this.summary[this.currentPeriod].marksScored = total;
-
-    if (this.manualPerf[this.currentPeriod]) return;
-
-    // Band on percentage of THIS template's maximum, using the template's own
-    // cut-offs. Comparing a raw total against fixed marks only ever worked for a
-    // template with exactly the number of questions those marks were written
-    // for — a 15-question form caps at 75 and could never leave "Not Acceptable".
+  /**
+   * Band for your own total, on a percentage of THIS template's maximum using
+   * the template's own cut-offs — the same rule the server applies.
+   */
+  myBand(period: string): string | null {
+    const total = this.myTotal(period);
     const max = this.maxMarks;
-    if (!max) return;
+    if (total == null || !max) return null;
     const pct = (total / max) * 100;
-
     const sorted = [...this.scoreBands].sort((a, b) => b.minPercent - a.minPercent);
-    const hit = sorted.find(b => pct >= b.minPercent);
-    this.summary[this.currentPeriod].overallPerf = hit?.label ?? sorted[sorted.length - 1]?.label ?? null;
+    return sorted.find(b => pct >= b.minPercent)?.label ?? sorted[sorted.length - 1]?.label ?? null;
   }
 
   /** Download the printed sheet. `tenure` spans every cycle. */

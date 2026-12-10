@@ -30,10 +30,10 @@
                 <div class="form-row">
                     <label>From</label>
                     <div class="date-selectors">
-                        <!-- <select [(ngModel)]="fromDay" (change)="updateFromDate()" [ngModelOptions]="{standalone: true}">
+                        <!-- <select [ngModel]="fromDay" (ngModelChange)="fromDay = $event; updateFromDate()" [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let d of daysList" [value]="d">{{ d }}</option>
                         </select> -->
-                        <select [(ngModel)]="fromDay" (change)="updateFromDate()" [ngModelOptions]="{standalone: true}">
+                        <select [ngModel]="fromDay" (ngModelChange)="fromDay = $event; updateFromDate()" [ngModelOptions]="{standalone: true}">
 
                             <!-- <option *ngFor="let d of daysList" [value]="d"
                                 [disabled]="isDisabledDay(d, fromMonth, fromYear)">
@@ -48,12 +48,12 @@
                         </select>
 
 
-                        <select [(ngModel)]="fromMonth" (change)="onDropdownChange()"
+                        <select [ngModel]="fromMonth" (ngModelChange)="fromMonth = $event; onFromDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option class="drop-down" *ngFor="let m of monthsList">{{ m }}</option>
                         </select>
 
-                        <select [(ngModel)]="fromYear" (change)="onDropdownChange()"
+                        <select [ngModel]="fromYear" (ngModelChange)="fromYear = $event; onFromDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option class="drop-down" *ngFor="let y of yearsList">{{ y }}</option>
                         </select>
@@ -66,10 +66,10 @@
                 <div class="form-row">
                     <label>To</label>
                     <div class="date-selectors">
-                        <!-- <select [(ngModel)]="toDay" (change)="updateToDate()" [ngModelOptions]="{standalone: true}">
+                        <!-- <select [ngModel]="toDay" (ngModelChange)="toDay = $event; updateToDate()" [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let d of daysList" [value]="d">{{ d }}</option>
                         </select> -->
-                        <select [(ngModel)]="toDay" [disabled]="isHalfDay" (change)="updateToDate()"
+                        <select [ngModel]="toDay" [disabled]="isHalfDay" (ngModelChange)="toDay = $event; updateToDate()"
                             [ngModelOptions]="{standalone: true}">
 
                             <!-- <option *ngFor="let d of daysList" [value]="d"
@@ -85,12 +85,12 @@
                         </select>
 
 
-                        <select [(ngModel)]="toMonth" [disabled]="isHalfDay" (change)="onDropdownChange()"
+                        <select [ngModel]="toMonth" [disabled]="isHalfDay" (ngModelChange)="toMonth = $event; onToDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option class="drop-down" *ngFor="let m of monthsList">{{ m }}</option>
                         </select>
 
-                        <select [(ngModel)]="toYear" [disabled]="isHalfDay" (change)="onDropdownChange()"
+                        <select [ngModel]="toYear" [disabled]="isHalfDay" (ngModelChange)="toYear = $event; onToDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option class="drop-down" *ngFor="let y of yearsList">{{ y }}</option>
                         </select>
@@ -204,10 +204,10 @@
                 <p>Click and drag to select date from calender</p>
                 <div class="calendar-header">
                     <button type="button"
-                        (click)="currentMonthIndex = currentMonthIndex - 1; generateCalendar()">&#8249;</button>
+                        (click)="shiftCalendarMonth(-1)">&#8249;</button>
                     <span>{{ monthsList[currentMonthIndex] }} {{ currentYear }}</span>
                     <button type="button"
-                        (click)="currentMonthIndex = currentMonthIndex + 1; generateCalendar()">&#8250;</button>
+                        (click)="shiftCalendarMonth(1)">&#8250;</button>
                 </div>
                 <!-- Month navigation -->
                 <div class="calendar">
@@ -292,7 +292,7 @@
                 <div class="form-row">
                     <label>From</label>
                     <div class="date-selectors">
-                        <select [(ngModel)]="fromDay" [disabled]="!hasBackdrop" (change)="updateFromDate()"
+                        <select [ngModel]="fromDay" [disabled]="!hasBackdrop" (ngModelChange)="fromDay = $event; updateFromDate()"
                             [ngModelOptions]="{standalone: true}">
 
                             <!-- <option *ngFor="let d of daysList" [value]="d"
@@ -306,12 +306,12 @@
 
                         </select>
 
-                        <select [(ngModel)]="fromMonth" [disabled]="!hasBackdrop" (change)="onDropdownChange()"
+                        <select [ngModel]="fromMonth" [disabled]="!hasBackdrop" (ngModelChange)="fromMonth = $event; onFromDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let m of monthsList">{{ m }}</option>
                         </select>
 
-                        <select [(ngModel)]="fromYear" [disabled]="!hasBackdrop" (change)="onDropdownChange()"
+                        <select [ngModel]="fromYear" [disabled]="!hasBackdrop" (ngModelChange)="fromYear = $event; onFromDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let y of yearsList">{{ y }}</option>
                         </select>
@@ -322,26 +322,26 @@
                 <div class="form-row">
                     <label>To</label>
                     <div class="date-selectors">
-                        <select [(ngModel)]="toDay" [disabled]="!hasBackdrop" (change)="updateToDate()"
+                        <select [ngModel]="toDay" [disabled]="!hasBackdrop" (ngModelChange)="toDay = $event; updateToDate()"
                             [ngModelOptions]="{standalone: true}">
 
                             <!-- <option *ngFor="let d of daysList" [value]="d"
                                 [disabled]="isDisabledDay(d, toMonth, toYear)">
                                 {{ d }}
                             </option> -->
-                            <option *ngFor="let d of getAvailableDays(fromMonth, fromYear)" [value]="d">
+                            <option *ngFor="let d of getAvailableDays(toMonth, toYear)" [value]="d">
                                 {{ d }}
                             </option>
 
 
                         </select>
 
-                        <select [(ngModel)]="toMonth" [disabled]="!hasBackdrop" (change)="onDropdownChange()"
+                        <select [ngModel]="toMonth" [disabled]="!hasBackdrop" (ngModelChange)="toMonth = $event; onToDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let m of monthsList">{{ m }}</option>
                         </select>
 
-                        <select [(ngModel)]="toYear" [disabled]="!hasBackdrop" (change)="onDropdownChange()"
+                        <select [ngModel]="toYear" [disabled]="!hasBackdrop" (ngModelChange)="toYear = $event; onToDropdownChange()"
                             [ngModelOptions]="{standalone: true}">
                             <option *ngFor="let y of yearsList">{{ y }}</option>
                         </select>
@@ -421,10 +421,10 @@
                 <p>Click and drag to select date from calender</p>
                 <div class="calendar-header">
                     <button type="button"
-                        (click)="currentMonthIndex = currentMonthIndex - 1; generateCalendar()">&#8249;</button>
+                        (click)="shiftCalendarMonth(-1)">&#8249;</button>
                     <span style="color: white">{{ monthsList[currentMonthIndex] }} {{ currentYear }}</span>
                     <button type="button"
-                        (click)="currentMonthIndex = currentMonthIndex + 1; generateCalendar()">&#8250;</button>
+                        (click)="shiftCalendarMonth(1)">&#8250;</button>
                 </div>
                 <!-- Month navigation -->
                 <div class="calendar" [class.disabled]="!hasBackdrop">

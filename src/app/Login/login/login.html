@@ -484,7 +484,7 @@
             <div class="right-side-heading">Sign <span>in</span></div>
 
             <!-- Step 1: EMP ID / email + password -->
-            <form #loginForm="ngForm" class="form" (ngSubmit)="onSubmit(loginForm)" *ngIf="!otpStage && !mfaStage">
+            <form #loginForm="ngForm" class="form" (ngSubmit)="onSubmit(loginForm)" *ngIf="!otpStage && !mfaStage && !firstStage">
                 <div class="input">
                     <p-floatlabel variant="on" >
                         <input pInputText id="empID" class="login-input" autocomplete="off" name="empId" [(ngModel)]="loginData.empId"
@@ -526,6 +526,43 @@
                 <div class="flex justify-content-center align-items-center gap-2 otp-actions">
                     <p-button type="button" label="Resend code" [text]="true" [disabled]="isLoading" (onClick)="resendOtp()" />
                     <p-button type="button" label="Back" [text]="true" [disabled]="isLoading" (onClick)="backToPassword()" />
+                </div>
+            </form>
+
+            <!-- Step 2 (first login with the default password): emailed code + new password -->
+            <form #firstForm="ngForm" class="form" (ngSubmit)="submitFirstLogin()" *ngIf="firstStage">
+                <div>
+                    <div class="mfa-title">Activate your account</div>
+                    <div class="mfa-sub">We emailed a 6-digit code to <b>{{ firstEmail }}</b>. Enter it and choose a new password.</div>
+                </div>
+                <div class="input">
+                    <p-floatlabel variant="on">
+                        <input pInputText id="firstOtp" class="login-input" name="firstOtp" inputmode="numeric"
+                            autocomplete="one-time-code" maxlength="6" [(ngModel)]="firstOtp" required />
+                        <label for="firstOtp">Code from email</label>
+                    </p-floatlabel>
+                </div>
+                <div class="input">
+                    <p-floatlabel variant="on">
+                        <p-password [toggleMask]="true" class="login-input" [feedback]="false" inputId="firstNew" name="firstNew"
+                            autocomplete="new-password" [(ngModel)]="firstNewPassword" required />
+                        <label for="firstNew">New password</label>
+                    </p-floatlabel>
+                </div>
+                <div class="input">
+                    <p-floatlabel variant="on">
+                        <p-password [toggleMask]="true" class="login-input" [feedback]="false" inputId="firstConfirm" name="firstConfirm"
+                            autocomplete="new-password" [(ngModel)]="firstConfirmPassword" required />
+                        <label for="firstConfirm">Confirm new password</label>
+                    </p-floatlabel>
+                </div>
+                <div class="otp-note">At least 8 characters, with letters and numbers. Not your employee code.</div>
+                <div class="flex justify-content-center align-items-center ">
+                    <p-button type="submit" [label]="isLoading ? 'SAVING...' : 'SET PASSWORD'" [loading]="isLoading" class="btn" />
+                </div>
+                <div class="flex justify-content-center align-items-center gap-2 otp-actions">
+                    <p-button type="button" label="Resend code" [text]="true" [disabled]="isLoading" (onClick)="resendFirstLogin()" />
+                    <p-button type="button" label="Back" [text]="true" [disabled]="isLoading" (onClick)="backFromFirstLogin()" />
                 </div>
             </form>
 

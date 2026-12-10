@@ -25,6 +25,16 @@ export class User {
     return this.http.post<any>(`${this.apiUrl}/login/mfa`, { challenge, code });
   }
 
+  /** First login: emailed code + new password -> MFA challenge or session. */
+  firstLoginSetPassword(token: string, otp: string, newPassword: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/login/first-password`, { token, otp, newPassword });
+  }
+
+  /** First login: email a fresh activation code. */
+  firstLoginResend(token: string): Observable<{ email: string }> {
+    return this.http.post<{ email: string }>(`${this.apiUrl}/login/first-password/resend`, { token });
+  }
+
   /** HR: clear someone's authenticator so they re-scan a QR code at next login. */
   adminResetMfa(userId: number): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.apiUrl}/admin/reset-mfa`, { userId });

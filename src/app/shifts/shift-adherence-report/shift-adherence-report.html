@@ -57,6 +57,7 @@
     <span class="lg"><i class="sw c-absent"></i>Absent</span>
     <span class="lg"><i class="sw c-wo"></i>Week off</span>
     <span class="lg"><i class="sw c-holiday"></i>Holiday</span>
+    <span class="lg"><b class="cs-perm">P 10:00–11:00</b>&nbsp;Permission (from–to)</span>
   </div>
 
   <div *ngIf="loading" class="state">Loading report…</div>
@@ -112,6 +113,7 @@
               <span *ngIf="cell.type === 'HOLIDAY'" class="tag">H</span>
               <span *ngIf="cell.type === 'ABSENT'" class="tag">A</span>
               <span *ngIf="cell.type === 'LEAVE'" class="tag">{{ cell.leaveType }}</span>
+              <div *ngIf="cell.permission" class="cs-perm">P {{ cell.permission }}</div>
             </td>
             <td class="sum">{{ row.summary.present }}</td>
             <td class="sum">{{ row.summary.matched }}</td>

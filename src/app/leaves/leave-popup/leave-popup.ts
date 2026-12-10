@@ -134,28 +134,9 @@ export class LeavePopup {
 
 
 
+  // From day changed — same path as month/year (dropdowns drive the dates).
   updateFromDate() {
-    const tempDate = new Date(
-      this.fromYear,
-      this.monthToIndex(this.fromMonth),
-      this.fromDay
-    );
-
-    // if (this.isPastDate(tempDate) || this.isDayBlocked(tempDate)) {
-    //   return; // stop selection
-    // }
-
-    if (this.isDayBlocked(tempDate)) {
-      return; // stop selection
-    }
-
-    this.fromDate = new Date(this.fromYear, this.monthToIndex(this.fromMonth), this.fromDay);
-    this.currentMonthIndex = this.monthToIndex(this.fromMonth);
-    this.currentYear = this.fromYear;
-    if (!this.validateSandwichOrReset()) return;
-    this.calculateDays();
-    this.generateCalendar();
-    if (this.isHalfDay) this.loadShiftTimingForSelectedDay();
+    this.onFromDropdownChange();
   }
 
   getAvailableDays(monthStr: string, year: number): number[] {
@@ -179,27 +160,13 @@ export class LeavePopup {
   }
 
 
+  // To day changed — same path as month/year, so it can never silently set an
+  // end date before the start (that reached the server as "endDate cannot be
+  // before startDate").
   updateToDate() {
-    const tempDate = new Date(
-      this.toYear,
-      this.monthToIndex(this.toMonth),
-      this.toDay
-    );
-
-    // if (this.isPastDate(tempDate) || this.isDayBlocked(tempDate)) {
-    //   return;
-    // }
-    if (this.isDayBlocked(tempDate)) {
-      return;
-    }
-
-    this.toDate = new Date(this.toYear, this.monthToIndex(this.toMonth), this.toDay);
-    this.currentMonthIndex = this.monthToIndex(this.fromMonth);
-    this.currentYear = this.fromYear;
-    if (!this.validateSandwichOrReset()) return;
-    this.calculateDays();
-    this.generateCalendar();
+    this.onToDropdownChange();
   }
+
 
   isApprovedWeekOff(date: Date): boolean {
     const key = this.stripTime(date).toISOString().slice(0, 10);
@@ -499,6 +466,9 @@ export class LeavePopup {
 
 
   checkLeaveBalance() {
+    // Which days are selectable depends on the type (Maternity allows
+    // week-offs/holidays), so redraw the calendar on every type change.
+    if (this.calendarDays?.length) this.generateCalendar();
     const selected = this.leaveTypes.find(t => t.name === this.leaveType);
     if (!selected) return;
 
@@ -734,10 +704,13 @@ export class LeavePopup {
   }
   isDayBlocked(date: Date): boolean {
     // if (this.isPastDate(date)) return true;
-    if (this.isApprovedWeekOff(date)) return true;
+    // Maternity is continuous calendar days, so it may start/end on a week-off
+    // or holiday; only days already on another leave stay blocked.
+    const allCalendarDays = this.leaveType === 'Maternity Leave';
+    if (!allCalendarDays && this.isApprovedWeekOff(date)) return true;
     // Mandatory national holidays are non-working days
     const key = this.stripTime(date).toISOString().slice(0, 10);
-    if (this.mandatoryHolidayDates.has(key)) return true;
+    if (!allCalendarDays && this.mandatoryHolidayDates.has(key)) return true;
     return this.blockedRanges.some(range =>
       date >= range.startDate && date <= range.endDate
     );
@@ -840,6 +813,78 @@ export class LeavePopup {
   }
 
 
+  // The six From/To dropdowns are the single source of the dates: any change
+  // (day, month or year) rebuilds BOTH dates from all of them, so what the
+  // dropdowns show is always what gets submitted. (The old shared
+  // onDropdownChange only moved the calendar, so dates never changed and a
+  // leave could not span months.)
+  onFromDropdownChange() { this.applyDropdownDates('from'); }
+  onToDropdownChange() { this.applyDropdownDates('to'); }
+
+  private applyDropdownDates(changed: 'from' | 'to') {
+    const f = this.dateFromDropdowns(this.fromDay, this.fromMonth, this.fromYear);
+    if (!f) return;
+    let t = this.isHalfDay ? new Date(f) : this.dateFromDropdowns(this.toDay, this.toMonth, this.toYear);
+    if (!t) return;
+
+    if (t < f) {
+      if (changed === 'from') {
+        t = new Date(f); // start moved past the end → end follows it
+      } else {
+        // Keep what they picked (e.g. MAY while the To year still says 2026)
+        // so choosing the next year completes it. Dates stay invalid (0 days)
+        // until fixed, and applyLeave refuses them.
+        this.fromDate = f;
+        this.toDate = t;
+        this.days = 0;
+        this.currentMonthIndex = t.getMonth();
+        this.currentYear = t.getFullYear();
+        this.generateCalendar();
+        this.messageService.add({
+          severity: 'warn',
+          summary: 'Check the To date',
+          detail: 'The To date is before the From date — check the To month and year.'
+        });
+        return;
+      }
+    }
+
+    this.fromDate = f;
+    this.toDate = t;
+    this.afterDropdownDateChange(changed === 'from' ? f : t);
+  }
+
+  /** Calendar ‹ › arrows: move one month, rolling the year over at Dec/Jan. */
+  shiftCalendarMonth(delta: number) {
+    const d = new Date(this.currentYear, this.currentMonthIndex + delta, 1);
+    this.currentMonthIndex = d.getMonth();
+    this.currentYear = d.getFullYear();
+    this.generateCalendar();
+  }
+
+  /** Date from day/month/year dropdowns; if that day isn't selectable in the
+   *  new month (31 → Feb, a week-off…), falls back to the first selectable day. */
+  private dateFromDropdowns(day: number | string, month: string, year: number | string): Date | null {
+    const monthIndex = this.monthToIndex(month);
+    const y = Number(year);
+    if (monthIndex < 0 || !y) return null;
+    const available = this.getAvailableDays(month, y);
+    if (!available.length) return null;
+    const dd = available.includes(Number(day)) ? Number(day) : available[0];
+    return new Date(y, monthIndex, dd);
+  }
+
+  /** Shows the month that just changed, then re-runs the usual checks. */
+  private afterDropdownDateChange(show: Date) {
+    this.syncDropdownsFromDates();
+    this.currentMonthIndex = show.getMonth();
+    this.currentYear = show.getFullYear();
+    if (!this.validateSandwichOrReset()) return;
+    this.calculateDays();
+    this.generateCalendar();
+    if (this.isHalfDay) this.loadShiftTimingForSelectedDay();
+  }
+
   // Dropdown sync
   onDropdownChange() {
     this.currentMonthIndex = this.monthToIndex(this.fromMonth);
@@ -883,6 +928,14 @@ export class LeavePopup {
         summary: 'Warning',
         detail: 'Please provide a reason'
       })
+      return;
+    }
+    if (!this.fromDate || !this.toDate || this.toDate < this.fromDate) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Check the dates',
+        detail: 'The To date is before the From date. Please correct the To month and year.'
+      });
       return;
     }
     if (this.leaveType === 'CO') {
@@ -1328,7 +1381,8 @@ export class LeavePopup {
    *  the same ISO week, return that leave's type name; else null.
    *  RH and CO are exempt — they neither block nor are blocked. */
   private weeklyTypeConflictName(): string | null {
-    const EXEMPT = ['RH', 'CO'];
+    // Maternity is a long statutory absence — it neither blocks nor is blocked (matches backend).
+    const EXEMPT = ['RH', 'CO', 'Maternity Leave'];
     if (EXEMPT.includes(this.leaveType)) return null;
     if (!this.fromDate || !this.toDate) return null;
 

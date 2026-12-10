@@ -11,8 +11,7 @@ import { AttendanceCalendar } from '../../services/attendance-calendar/attendanc
 import { SkeletonModule } from 'primeng/skeleton';
 import { Departments } from '../../services/departments/departments';
 import { DatePickerModule } from 'primeng/datepicker';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import { exportRowsToXlsx } from '../../shared/excel';
 import { DialogModule } from 'primeng/dialog';
 import { FileUrlPipe } from '../../pipes/file-url.pipe';
 
@@ -257,21 +256,8 @@ exportMonthlyRegister() {
       const stamp = await this.downloadOtp.verifyStamp(`Attendance register ${month} (Excel)`);
       if (!stamp) return;
 
-      const worksheet = XLSX.utils.json_to_sheet(data);
-      XLSX.utils.sheet_add_aoa(worksheet, [[], [stamp]], { origin: -1 }); // Download ID footer
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Register');
-
-      const excelBuffer = XLSX.write(workbook, {
-        bookType: 'xlsx',
-        type: 'array'
-      });
-
-      const blob = new Blob([excelBuffer], {
-        type: 'application/octet-stream'
-      });
-
-      saveAs(blob, `Attendance-Register-${month}.xlsx`);
+      // Download ID stamp goes in the footer.
+      await exportRowsToXlsx(data, 'Register', `Attendance-Register-${month}.xlsx`, [stamp]);
 
       this.showExportDialog = false;
     });

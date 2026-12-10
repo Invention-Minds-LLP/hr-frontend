@@ -1,16 +1,315 @@
-<div>
-      <!-- <app-module-guide
-      title="Complaints & POSH"
-      subtitle="Centralized view for all workplace complaints — grievances and POSH cases side by side."
-      [points]="[
-        { label: 'POSH Cases', desc: 'Report and track sexual harassment complaints as per the POSH Act. Fully confidential.' },
-        { label: 'Grievances', desc: 'General workplace complaints — interpersonal issues, policy disputes, or work environment concerns.' },
-        { label: 'Separate Workflows', desc: 'POSH and Grievance follow different resolution workflows and escalation paths.' },
-        { label: 'HR Oversight', desc: 'HR monitors all open cases and ensures timely resolution within policy-defined timelines.' }
-      ]">
-    </app-module-guide> -->
+<div class="cd-shell">
+
+  <app-module-guide
+    title="Complaints & POSH"
+    subtitle="One desk for every workplace complaint: POSH cases and grievances, side by side in a single queue."
+    [points]="[
+      { label: 'POSH Cases', desc: 'Sexual-harassment complaints under the POSH Act. Strictly confidential; handled by the Internal Committee.' },
+      { label: 'Grievances', desc: 'General workplace complaints: interpersonal issues, policy disputes, or work-environment concerns.' },
+      { label: 'Separate Workflows', desc: 'POSH and grievances keep their own statuses and escalation paths; the queue only groups them by stage.' },
+      { label: 'HR Oversight', desc: 'HR monitors every open case and moves it to resolution within policy timelines.' }
+    ]">
+  </app-module-guide>
+
+  <!-- ── Title row ─────────────────────────────────────── -->
+  <header class="cd-head">
+    <div>
+      <h1 class="cd-title">Complaints</h1>
+      <p class="cd-sub">POSH cases and grievances in one queue. Select a case to review it.</p>
+    </div>
+    <div class="cd-actions">
+      <button type="button" class="cd-btn cd-btn-ghost" (click)="showGrievanceForm = true">
+        <i class="pi pi-comment" aria-hidden="true"></i> Raise grievance
+      </button>
+      <button type="button" class="cd-btn cd-btn-primary" (click)="showPoshForm = true">
+        <i class="pi pi-shield" aria-hidden="true"></i> File POSH complaint
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Queue strip: counts per stage, doubles as a filter ── -->
+  <section class="cd-queue" aria-label="Cases by stage">
+    <button type="button" *ngFor="let s of stages"
+            class="cd-stage" [ngClass]="'st-' + s.key"
+            [class.is-active]="stageFilter === s.key"
+            [attr.aria-pressed]="stageFilter === s.key"
+            (click)="toggleStage(s.key)">
+      <span class="cd-stage-label"><span class="cd-dot" aria-hidden="true"></span>{{ s.label }}</span>
+      <span class="cd-stage-count">{{ loading ? '–' : stageCount(s.key) }}</span>
+      <span class="cd-stage-split" *ngIf="!loading && kindFilter === 'ALL'">
+        {{ stageSplit(s.key).posh }} POSH · {{ stageSplit(s.key).griev }} grievance
+      </span>
+    </button>
+  </section>
+
+  <!-- ── Toolbar ───────────────────────────────────────── -->
+  <div class="cd-toolbar">
+    <div class="cd-seg" role="group" aria-label="Case type">
+      <button type="button" [class.is-on]="kindFilter === 'ALL'" (click)="setKind('ALL')">
+        All <span class="cd-seg-n">{{ kindCount('ALL') }}</span>
+      </button>
+      <button type="button" [class.is-on]="kindFilter === 'POSH'" (click)="setKind('POSH')">
+        POSH <span class="cd-seg-n">{{ kindCount('POSH') }}</span>
+      </button>
+      <button type="button" [class.is-on]="kindFilter === 'GRIEVANCE'" (click)="setKind('GRIEVANCE')">
+        Grievances <span class="cd-seg-n">{{ kindCount('GRIEVANCE') }}</span>
+      </button>
+    </div>
+
+    <label class="cd-search">
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch()"
+             placeholder="Search by name, code, title or reference" aria-label="Search cases">
+    </label>
+  </div>
+
+  <div class="cd-error" *ngIf="loadError" role="alert">
+    <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+    <span>{{ loadError }} The list below may be incomplete.</span>
+    <button type="button" class="cd-link" (click)="load()">Try again</button>
+  </div>
+
+  <!-- ── Case list ─────────────────────────────────────── -->
+  <section class="cd-list" aria-label="Cases">
+    <table class="cd-table">
+      <thead>
+        <tr>
+          <th scope="col" class="c-type">Type</th>
+          <th scope="col">Case</th>
+          <th scope="col" class="c-person">Raised by</th>
+          <th scope="col" class="c-date">Filed</th>
+          <th scope="col" class="c-status">Status</th>
+          <th scope="col" class="c-go"><span class="sr-only">Open</span></th>
+        </tr>
+      </thead>
+
+      <tbody *ngIf="loading">
+        <tr *ngFor="let _ of [1,2,3,4,5,6]" class="cd-skel">
+          <td><span class="sk" style="width:56px"></span></td>
+          <td><span class="sk" style="width:60%"></span><span class="sk sk-sm" style="width:72px"></span></td>
+          <td><span class="sk" style="width:120px"></span></td>
+          <td><span class="sk" style="width:84px"></span></td>
+          <td><span class="sk" style="width:96px"></span></td>
+          <td></td>
+        </tr>
+      </tbody>
+
+      <tbody *ngIf="!loading">
+        <tr *ngFor="let r of pageRows"
+            class="cd-row" [class.is-selected]="selected?.key === r.key"
+            tabindex="0" role="button" [attr.aria-label]="'Open ' + r.ref"
+            (click)="open(r)" (keydown.enter)="open(r)" (keydown.space)="$event.preventDefault(); open(r)">
+          <td class="c-type">
+            <span class="cd-kind" [class.k-posh]="r.kind === 'POSH'" [class.k-griev]="r.kind === 'GRIEVANCE'">
+              {{ r.kind === 'POSH' ? 'POSH' : 'Grievance' }}
+            </span>
+          </td>
+          <td>
+            <div class="cd-headline">{{ r.headline }}</div>
+            <div class="cd-ref">{{ r.ref }}<ng-container *ngIf="r.kind === 'GRIEVANCE' && r.raw.category"> · {{ r.raw.category }}</ng-container></div>
+          </td>
+          <td class="c-person">
+            <div class="cd-person">{{ r.person }}</div>
+            <div class="cd-ref" *ngIf="r.personCode">{{ r.personCode }}</div>
+          </td>
+          <td class="c-date">
+            <div class="cd-num">{{ r.createdAt | date:'dd MMM yyyy' }}</div>
+            <div class="cd-ref">{{ age(r.createdAt) }}</div>
+          </td>
+          <td class="c-status">
+            <span class="cd-pill" [ngClass]="'st-' + r.stage"><span class="cd-dot" aria-hidden="true"></span>{{ statusLabel(r) }}</span>
+          </td>
+          <td class="c-go"><i class="pi pi-angle-right" aria-hidden="true"></i></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Empty states -->
+    <div class="cd-empty" *ngIf="!loading && rows.length === 0">
+      <i class="pi pi-inbox" aria-hidden="true"></i>
+      <p class="cd-empty-title">No complaints on record</p>
+      <p class="cd-empty-sub">New POSH cases and grievances will appear here as soon as they're filed.</p>
+    </div>
+    <div class="cd-empty" *ngIf="!loading && rows.length > 0 && filtered.length === 0">
+      <i class="pi pi-filter-slash" aria-hidden="true"></i>
+      <p class="cd-empty-title">No cases match these filters</p>
+      <button type="button" class="cd-link" (click)="clearFilters()">Clear filters</button>
+    </div>
+
+    <footer class="cd-pager" *ngIf="!loading && filtered.length > pageSize">
+      <span class="cd-num">{{ page * pageSize + 1 }}–{{ (page * pageSize) + pageRows.length }} of {{ filtered.length }}</span>
+      <div class="cd-pager-btns">
+        <button type="button" class="cd-icon-btn" [disabled]="page === 0" (click)="page = page - 1" aria-label="Previous page">
+          <i class="pi pi-angle-left" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="cd-icon-btn" [disabled]="page >= pageCount - 1" (click)="page = page + 1" aria-label="Next page">
+          <i class="pi pi-angle-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </footer>
+  </section>
 </div>
-<div class="complaints">
-    <app-posh-list style="width: 50%;"></app-posh-list>
-    <app-grievance-list style="width: 100%;"></app-grievance-list>
-</div>
+
+<!-- ── Details drawer ─────────────────────────────────── -->
+<div class="cd-scrim" *ngIf="selected" (click)="closeDrawer()" aria-hidden="true"></div>
+<aside class="cd-drawer" *ngIf="selected as c" role="dialog" aria-modal="true" [attr.aria-label]="c.ref + ' details'">
+  <header class="dr-head">
+    <div class="dr-tags">
+      <span class="cd-kind" [class.k-posh]="c.kind === 'POSH'" [class.k-griev]="c.kind === 'GRIEVANCE'">
+        {{ c.kind === 'POSH' ? 'POSH' : 'Grievance' }}
+      </span>
+      <span class="cd-ref">{{ c.ref }}</span>
+    </div>
+    <button #drawerClose type="button" class="cd-icon-btn" (click)="closeDrawer()" aria-label="Close details">
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <div class="dr-body">
+    <h2 class="dr-title">{{ c.headline }}</h2>
+
+    <!-- Status -->
+    <div class="dr-status">
+      <span class="dr-label">Status</span>
+      <ng-container *ngIf="isHR; else readOnlyStatus">
+        <p-select [options]="statusOptions(c.kind)" optionLabel="label" optionValue="value"
+                  [ngModel]="c.status" (ngModelChange)="changeStatus($event)"
+                  [disabled]="savingStatus" appendTo="body" styleClass="dr-select"
+                  ariaLabel="Change status"></p-select>
+      </ng-container>
+      <ng-template #readOnlyStatus>
+        <span class="cd-pill" [ngClass]="'st-' + c.stage"><span class="cd-dot" aria-hidden="true"></span>{{ statusLabel(c) }}</span>
+      </ng-template>
+    </div>
+
+    <!-- Facts -->
+    <dl class="dr-facts">
+      <ng-container *ngIf="c.kind === 'POSH'">
+        <div><dt>Complainant</dt><dd>{{ fullName(c.raw.complainant) }} <small *ngIf="c.raw.complainant?.employeeCode">{{ c.raw.complainant.employeeCode }}</small></dd></div>
+        <div><dt>Accused</dt><dd>{{ fullName(c.raw.accused) }} <small *ngIf="c.raw.accused?.employeeCode">{{ c.raw.accused.employeeCode }}</small></dd></div>
+        <div><dt>Hearings</dt><dd>{{ c.raw.hearings?.length || 0 }}</dd></div>
+      </ng-container>
+      <ng-container *ngIf="c.kind === 'GRIEVANCE'">
+        <div><dt>Raised by</dt><dd>{{ c.person }} <small *ngIf="c.personCode">{{ c.personCode }}</small></dd></div>
+        <div><dt>Category</dt><dd>{{ c.raw.category || '—' }}</dd></div>
+      </ng-container>
+      <div><dt>Filed</dt><dd class="cd-num">{{ c.createdAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+      <div *ngIf="c.raw.updatedAt"><dt>Last updated</dt><dd class="cd-num">{{ c.raw.updatedAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+    </dl>
+
+    <section class="dr-section">
+      <h3 class="dr-h">Description</h3>
+      <p class="dr-desc">{{ c.raw.description || 'No description provided.' }}</p>
+    </section>
+
+    <section class="dr-section" *ngIf="c.kind === 'POSH' && c.raw.committeeNote">
+      <h3 class="dr-h">Committee note</h3>
+      <p class="dr-desc">{{ c.raw.committeeNote }}</p>
+    </section>
+
+    <!-- Committee & acknowledgements -->
+    <section class="dr-section">
+      <div class="dr-h-row">
+        <h3 class="dr-h">{{ c.kind === 'POSH' ? 'Internal Committee' : 'Handled by' }}</h3>
+        <span class="dr-ack-count cd-num" *ngIf="committeeInfo?.committee">
+          {{ committeeInfo.acknowledgedCount }}/{{ committeeInfo.totalMembers }} acknowledged
+        </span>
+      </div>
+
+      <p class="dr-muted" *ngIf="loadingCommittee">Loading committee…</p>
+
+      <ng-container *ngIf="!loadingCommittee && committeeInfo">
+        <p class="dr-muted" *ngIf="!committeeInfo.committee">
+          No {{ c.kind === 'POSH' ? 'Internal Complaints Committee' : 'grievance committee' }} is configured. HR is handling this case directly.
+        </p>
+
+        <ng-container *ngIf="committeeInfo.committee">
+          <p class="dr-committee">{{ committeeInfo.committee.name }}<span *ngIf="committeeInfo.committee.scope"> · {{ committeeInfo.committee.scope }}</span></p>
+          <div class="dr-bar" *ngIf="committeeInfo.totalMembers > 0" role="progressbar"
+               [attr.aria-valuenow]="committeeInfo.acknowledgedCount" aria-valuemin="0" [attr.aria-valuemax]="committeeInfo.totalMembers">
+            <span [style.transform]="'scaleX(' + ackPercent() / 100 + ')'"></span>
+          </div>
+          <ul class="dr-members">
+            <li *ngFor="let m of committeeInfo.members">
+              <span class="dr-member">
+                {{ m.name || ('Employee #' + m.employeeId) }}
+                <small *ngIf="m.role">{{ m.role | titlecase }}</small>
+              </span>
+              <span class="dr-ack" [class.is-acked]="m.acknowledged">
+                <i class="pi" [ngClass]="m.acknowledged ? 'pi-check' : 'pi-clock'" aria-hidden="true"></i>
+                {{ m.acknowledged ? 'Acknowledged' : 'Pending' }}
+              </span>
+            </li>
+          </ul>
+          <p class="dr-muted" *ngIf="committeeInfo.externalMemberCount > 0 && !iAmACommitteeMember()">
+            {{ committeeInfo.externalMemberCount }} external member(s) acknowledge offline.
+          </p>
+          <button type="button" class="cd-btn cd-btn-primary dr-ack-btn" *ngIf="iAmACommitteeMember()"
+                  [disabled]="iHaveAcknowledged || ackingCase" (click)="acknowledgeCase()">
+            <i class="pi" [ngClass]="iHaveAcknowledged ? 'pi-check-circle' : 'pi-check'" aria-hidden="true"></i>
+            {{ iHaveAcknowledged ? 'You have acknowledged' : (ackingCase ? 'Acknowledging…' : 'I acknowledge this case') }}
+          </button>
+        </ng-container>
+      </ng-container>
+    </section>
+
+    <!-- Grievance comments -->
+    <section class="dr-section" *ngIf="c.kind === 'GRIEVANCE'">
+      <h3 class="dr-h">Comments</h3>
+      <p class="dr-muted" *ngIf="!c.raw.comments?.length">No comments yet.</p>
+      <ol class="dr-thread" *ngIf="c.raw.comments?.length">
+        <li *ngFor="let cm of c.raw.comments">
+          <div class="dr-thread-meta">
+            <strong>{{ cm.employee ? fullName(cm.employee) : (cm.employeeId == empId ? 'You' : 'Employee #' + cm.employeeId) }}</strong>
+            <span class="cd-num">{{ cm.createdAt | date:'dd MMM, HH:mm' }}</span>
+          </div>
+          <p>{{ cm.comment }}</p>
+        </li>
+      </ol>
+      <form class="dr-compose" (ngSubmit)="addComment()">
+        <textarea [(ngModel)]="newComment" name="newComment" rows="2"
+                  placeholder="Add a comment for the employee and committee" aria-label="New comment"></textarea>
+        <button type="submit" class="cd-btn cd-btn-primary" [disabled]="addingComment || !newComment.trim()">
+          <i class="pi pi-send" aria-hidden="true"></i> {{ addingComment ? 'Posting…' : 'Post comment' }}
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <footer class="dr-foot" *ngIf="c.kind === 'POSH' && isHR">
+    <button type="button" class="cd-btn cd-btn-ghost" (click)="showHearings = true">
+      <i class="pi pi-calendar" aria-hidden="true"></i> Hearings
+    </button>
+  </footer>
+</aside>
+
+<!-- ── Dialogs (existing forms) ───────────────────────── -->
+<p-dialog [(visible)]="showPoshForm" [modal]="true" [closable]="false" styleClass="cd-dialog" [style]="{width: 'min(560px, 94vw)'}">
+  <ng-template pTemplate="header">
+    <div class="cd-dialog-head">
+      <span>File POSH complaint</span>
+      <button type="button" class="cd-icon-btn" (click)="showPoshForm = false" aria-label="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+    </div>
+  </ng-template>
+  <app-posh-form *ngIf="showPoshForm" (saved)="onPoshSaved()"></app-posh-form>
+</p-dialog>
+
+<p-dialog [(visible)]="showGrievanceForm" [modal]="true" [closable]="false" styleClass="cd-dialog" [style]="{width: 'min(560px, 94vw)'}">
+  <ng-template pTemplate="header">
+    <div class="cd-dialog-head">
+      <span>Raise grievance</span>
+      <button type="button" class="cd-icon-btn" (click)="showGrievanceForm = false" aria-label="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+    </div>
+  </ng-template>
+  <app-grievance-form *ngIf="showGrievanceForm" (saved)="onGrievanceSaved()"></app-grievance-form>
+</p-dialog>
+
+<p-dialog [(visible)]="showHearings" [modal]="true" [closable]="false" styleClass="cd-dialog" [style]="{width: 'min(820px, 96vw)'}">
+  <ng-template pTemplate="header">
+    <div class="cd-dialog-head">
+      <span>Hearings · {{ selected?.ref }}</span>
+      <button type="button" class="cd-icon-btn" (click)="showHearings = false" aria-label="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+    </div>
+  </ng-template>
+  <app-posh-hearing *ngIf="showHearings && selected" [caseId]="selected.id"></app-posh-hearing>
+</p-dialog>
